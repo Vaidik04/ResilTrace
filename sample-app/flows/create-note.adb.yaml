@@ -1,0 +1,7 @@
+steps:
+  - tap_text: "Note Title"
+  - input_text: "${title}"
+  - tap_text: "Note Body"
+  - input_text: "${body}"
+  - tap_text: "Save Note"
+  - assert_text: "Saved locally"

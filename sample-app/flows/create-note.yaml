@@ -1,0 +1,8 @@
+appId: com.resiltrace.offlinenotes
+---
+- tapOn: "Note Title"
+- inputText: ${title}
+- tapOn: "Note Body"
+- inputText: ${body}
+- tapOn: "Save Note"
+- assertVisible: "Saved locally"
