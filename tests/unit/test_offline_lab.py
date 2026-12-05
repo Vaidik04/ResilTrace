@@ -42,7 +42,9 @@ def _make_ctx(tmp_path: Path, caps: DeviceCapabilities) -> ExecutionContext:
 def test_physical_device_rejects_latency_shaping(tmp_path: Path) -> None:
     adb = MagicMock()
     ctrl = OfflineLabController(adb)
-    caps = DeviceCapabilities(serial="R5CX1234", is_emulator=False, emulator_console_available=False)
+    caps = DeviceCapabilities(
+        serial="R5CX1234", is_emulator=False, emulator_console_available=False
+    )
 
     assert ctrl.check_support(caps, "airplane_disconnect", {}).supported is True
     res = ctrl.check_support(caps, "high_latency", {})

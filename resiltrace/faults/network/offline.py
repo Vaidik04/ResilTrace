@@ -29,7 +29,9 @@ class _IntermittentRunner:
         self._schedule = schedule
         self._ctx = ctx
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="resiltrace-intermittent", daemon=True)
+        self._thread = threading.Thread(
+            target=self._run, name="resiltrace-intermittent", daemon=True
+        )
 
     def start(self) -> None:
         self._thread.start()
