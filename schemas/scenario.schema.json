@@ -1,0 +1,446 @@
+{
+  "$defs": {
+    "AppConfig": {
+      "description": "Target Android application under test.",
+      "properties": {
+        "package": {
+          "description": "Android applicationId / package name.",
+          "minLength": 3,
+          "title": "Package",
+          "type": "string"
+        },
+        "apk": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional path to debug/test APK.",
+          "title": "Apk"
+        },
+        "activity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional launcher activity component; resolved via monkey if omitted.",
+          "title": "Activity"
+        },
+        "install_mode": {
+          "$ref": "#/$defs/InstallMode",
+          "default": "if_missing"
+        },
+        "clear_data_before_run": {
+          "default": true,
+          "title": "Clear Data Before Run",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "package"
+      ],
+      "title": "AppConfig",
+      "type": "object"
+    },
+    "BackendFixtureConfig": {
+      "description": "Local or test backend verification endpoint.",
+      "properties": {
+        "base_url": {
+          "default": "http://127.0.0.1:8787",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "verify_endpoint": {
+          "default": "/_resiltrace/verify",
+          "title": "Verify Endpoint",
+          "type": "string"
+        },
+        "reset_endpoint": {
+          "default": "/_resiltrace/reset",
+          "title": "Reset Endpoint",
+          "type": "string"
+        },
+        "reset_before_run": {
+          "default": true,
+          "title": "Reset Before Run",
+          "type": "boolean"
+        }
+      },
+      "title": "BackendFixtureConfig",
+      "type": "object"
+    },
+    "DriverConfig": {
+      "description": "UI automation driver selection.",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/DriverType",
+          "default": "maestro"
+        },
+        "flows_dir": {
+          "default": "./flows",
+          "title": "Flows Dir",
+          "type": "string"
+        }
+      },
+      "title": "DriverConfig",
+      "type": "object"
+    },
+    "DriverType": {
+      "description": "Supported UI automation driver backends.",
+      "enum": [
+        "maestro",
+        "adb_ui",
+        "none"
+      ],
+      "title": "DriverType",
+      "type": "string"
+    },
+    "EvidenceLevel": {
+      "description": "Distinguishes surface UI observations from authoritative probe/system checks.",
+      "enum": [
+        "OBSERVED",
+        "VERIFIED"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    },
+    "InstallMode": {
+      "description": "Controls APK installation behavior prior to scenario execution.",
+      "enum": [
+        "always",
+        "if_missing",
+        "never"
+      ],
+      "title": "InstallMode",
+      "type": "string"
+    },
+    "InstrumentationProbeConfig": {
+      "description": "Settings for the debug-only Kotlin ResilTraceProbe ContentProvider.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "authority": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ContentProvider authority, defaults to '<package>.resiltrace.probe'.",
+          "title": "Authority"
+        }
+      },
+      "title": "InstrumentationProbeConfig",
+      "type": "object"
+    },
+    "ProbesConfig": {
+      "description": "Optional instrumentation and backend fixture adapters (omitted in black-box mode).",
+      "properties": {
+        "instrumentation": {
+          "$ref": "#/$defs/InstrumentationProbeConfig"
+        },
+        "backend_fixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BackendFixtureConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "ProbesConfig",
+      "type": "object"
+    },
+    "RedactionConfig": {
+      "description": "Artifact redaction controls applied before persisting logs and reports.",
+      "properties": {
+        "patterns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Patterns",
+          "type": "array"
+        },
+        "disable_screenshots": {
+          "default": false,
+          "title": "Disable Screenshots",
+          "type": "boolean"
+        }
+      },
+      "title": "RedactionConfig",
+      "type": "object"
+    },
+    "ScenarioDefinition": {
+      "description": "Scenario metadata, determinism seed, and ordered steps.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1042,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 180.0,
+          "exclusiveMinimum": 0,
+          "title": "Timeout Seconds",
+          "type": "number"
+        },
+        "redaction": {
+          "$ref": "#/$defs/RedactionConfig"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/ScenarioStep"
+          },
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "steps"
+      ],
+      "title": "ScenarioDefinition",
+      "type": "object"
+    },
+    "ScenarioStep": {
+      "description": "Single step in a ResilTrace reliability scenario.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "app.launch",
+            "app.restart",
+            "fault.inject",
+            "fault.restore",
+            "ui.run",
+            "wait_for",
+            "assert",
+            "evidence.capture",
+            "sleep"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "module": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Module"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "flow": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "adapter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adapter"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
+        "level": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "VERIFIED"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "timeout_seconds": {
+          "default": 30.0,
+          "exclusiveMinimum": 0,
+          "title": "Timeout Seconds",
+          "type": "number"
+        },
+        "poll_interval_ms": {
+          "default": 500,
+          "minimum": 100,
+          "title": "Poll Interval Ms",
+          "type": "integer"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Seconds"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "screenshot": {
+          "default": true,
+          "title": "Screenshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "action"
+      ],
+      "title": "ScenarioStep",
+      "type": "object"
+    }
+  },
+  "description": "Top-level parsed ResilTrace scenario YAML specification.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "app": {
+      "$ref": "#/$defs/AppConfig"
+    },
+    "driver": {
+      "$ref": "#/$defs/DriverConfig"
+    },
+    "probes": {
+      "$ref": "#/$defs/ProbesConfig"
+    },
+    "scenario": {
+      "$ref": "#/$defs/ScenarioDefinition"
+    }
+  },
+  "required": [
+    "app",
+    "scenario"
+  ],
+  "title": "ScenarioSpec",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

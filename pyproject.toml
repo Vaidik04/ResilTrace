@@ -50,6 +50,7 @@ dev = [
     "pytest-cov>=5.0.0",
     "ruff>=0.6.0",
     "mypy>=1.11.0",
+    "types-PyYAML>=6.0.12",
     "fastapi>=0.115.0",
     "uvicorn>=0.30.0",
 ]
