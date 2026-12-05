@@ -6,9 +6,15 @@ from resiltrace.core.scheduler import SeededScheduler
 
 
 def test_seeded_scheduler_is_deterministic() -> None:
-    s1 = SeededScheduler(seed=1042).build_intermittent_schedule(6.0, min_phase_ms=500, max_phase_ms=1500)
-    s2 = SeededScheduler(seed=1042).build_intermittent_schedule(6.0, min_phase_ms=500, max_phase_ms=1500)
-    s3 = SeededScheduler(seed=9999).build_intermittent_schedule(6.0, min_phase_ms=500, max_phase_ms=1500)
+    s1 = SeededScheduler(seed=1042).build_intermittent_schedule(
+        6.0, min_phase_ms=500, max_phase_ms=1500
+    )
+    s2 = SeededScheduler(seed=1042).build_intermittent_schedule(
+        6.0, min_phase_ms=500, max_phase_ms=1500
+    )
+    s3 = SeededScheduler(seed=9999).build_intermittent_schedule(
+        6.0, min_phase_ms=500, max_phase_ms=1500
+    )
 
     assert s1 == s2
     assert len(s1) >= 3
