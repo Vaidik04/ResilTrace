@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Consumer apps register ResilTraceProbeProvider in src/debug/AndroidManifest.xml only. -->
+</manifest>
