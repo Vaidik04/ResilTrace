@@ -1,0 +1,47 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  install_mode: never
+  clear_data_before_run: true
+
+driver:
+  type: adb_ui
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+
+scenario:
+  id: process-recovery
+  description: Create a record, simulate background process kill (am kill), and verify Room persistence survives.
+  seed: 303
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: create_note
+      action: ui.run
+      flow: create-note.adb.yaml
+      params:
+        title: "Before LMK Kill"
+        body: "Must survive process reclamation"
+
+    - id: kill_background_process
+      action: fault.inject
+      module: lifecycle
+      profile: process_kill
+      params:
+        dwell_seconds: 1.5
+
+    - id: verify_survived
+      action: assert
+      adapter: instrumentation
+      check: notes.totalCount == 1
+      level: verified
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified

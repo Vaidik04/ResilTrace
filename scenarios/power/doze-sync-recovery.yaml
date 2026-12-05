@@ -1,0 +1,53 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  install_mode: never
+  clear_data_before_run: true
+
+driver:
+  type: adb_ui
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+
+scenario:
+  id: doze-sync-recovery
+  description: Enter Doze mode, verify app stays intact, exit Doze, and confirm queued sync clears.
+  seed: 404
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: enter_doze
+      action: fault.inject
+      module: power
+      profile: doze
+
+    - id: create_note_under_doze
+      action: ui.run
+      flow: create-note.adb.yaml
+      params:
+        title: "Doze Queued Note"
+        body: "Queued under deviceidle"
+
+    - id: capture_during_doze
+      action: evidence.capture
+      label: during_doze
+
+    - id: exit_doze
+      action: fault.restore
+      module: power
+
+    - id: wait_sync
+      action: wait_for
+      source: instrumentation
+      condition: outbox.pendingCount == 0
+      timeout_seconds: 30
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified

@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class VerdictStatus(StrEnum):
@@ -136,6 +136,13 @@ class ScenarioStep(BaseModel):
     duration_seconds: float | None = Field(default=None, gt=0)
     label: str | None = None
     screenshot: bool = True
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _normalize_level(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
 
     @model_validator(mode="after")
     def validate_action_fields(self) -> ScenarioStep:

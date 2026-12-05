@@ -1,0 +1,82 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  apk: ./sample-app/app/build/outputs/apk/debug/app-debug.apk
+  install_mode: if_missing
+  clear_data_before_run: true
+
+driver:
+  type: adb_ui
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+    authority: com.resiltrace.offlinenotes.resiltrace.probe
+  backend_fixture:
+    base_url: http://127.0.0.1:8787
+    verify_endpoint: /_resiltrace/verify
+    reset_endpoint: /_resiltrace/reset
+    reset_before_run: true
+
+scenario:
+  id: offline-create-and-recover
+  description: Create a note without connectivity, cold-restart the app, reconnect, and verify single-record sync.
+  seed: 1042
+  timeout_seconds: 120
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: go_offline
+      action: fault.inject
+      module: offline
+      profile: airplane_disconnect
+
+    - id: create_note_offline
+      action: ui.run
+      flow: create-note.adb.yaml
+      params:
+        title: "Offline Check 1042"
+        body: "Saved while disconnected"
+
+    - id: capture_offline
+      action: evidence.capture
+      label: after_offline_save
+
+    - id: verify_outbox_queued
+      action: assert
+      adapter: instrumentation
+      check: outbox.pendingCount == 1
+      level: verified
+
+    - id: cold_restart
+      action: app.restart
+      mode: force_stop_and_launch
+
+    - id: verify_persisted_after_restart
+      action: assert
+      adapter: instrumentation
+      check: notes.totalCount == 1 and outbox.pendingCount == 1
+      level: verified
+
+    - id: reconnect
+      action: fault.restore
+      module: offline
+
+    - id: wait_sync_complete
+      action: wait_for
+      source: instrumentation
+      condition: outbox.pendingCount == 0
+      timeout_seconds: 30
+      poll_interval_ms: 500
+
+    - id: capture_recovered
+      action: evidence.capture
+      label: after_reconnect_sync
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified

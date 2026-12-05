@@ -1,0 +1,55 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  apk: ./sample-app/app/build/outputs/apk/debug/app-debug.apk
+  install_mode: if_missing
+  clear_data_before_run: true
+
+driver:
+  type: adb_ui
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+
+scenario:
+  id: unstable-wifi-editing
+  description: Exercise seeded flapping Wi-Fi transitions while entering and saving a note.
+  seed: 9001
+  timeout_seconds: 90
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: start_flapping_wifi
+      action: fault.inject
+      module: offline
+      profile: unstable_wifi
+      params:
+        duration_seconds: 8
+        min_phase_ms: 700
+        max_phase_ms: 1800
+
+    - id: create_note
+      action: ui.run
+      flow: create-note.adb.yaml
+      params:
+        title: "Flaky Wi-Fi Note"
+        body: "Seed 9001"
+
+    - id: stop_flapping
+      action: fault.restore
+      module: offline
+
+    - id: wait_synced
+      action: wait_for
+      source: instrumentation
+      condition: outbox.pendingCount == 0
+      timeout_seconds: 25
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified

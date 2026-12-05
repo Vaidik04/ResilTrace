@@ -1,0 +1,38 @@
+version: 1
+app:
+  package: com.example.cameraapp
+  install_mode: never
+  clear_data_before_run: false
+
+driver:
+  type: none
+  flows_dir: ./flows
+
+scenario:
+  id: camera-permission-revoke-recovery
+  description: Template showing runtime permission revocation and graceful no-crash recovery.
+  seed: 505
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: revoke_camera
+      action: fault.inject
+      module: permissions
+      profile: revoke
+      params:
+        permission: android.permission.CAMERA
+
+    - id: wait_after_revoke
+      action: sleep
+      duration_seconds: 2.0
+
+    - id: restore_camera
+      action: fault.restore
+      module: permissions
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified

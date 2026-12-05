@@ -1,0 +1,62 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  apk: ./sample-app/app/build/outputs/apk/debug/app-debug.apk
+  install_mode: if_missing
+  clear_data_before_run: true
+
+driver:
+  type: maestro
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+  backend_fixture:
+    base_url: http://127.0.0.1:8787
+    verify_endpoint: /_resiltrace/verify
+
+scenario:
+  id: interrupted-sync-idempotency
+  description: Verify high latency + retry behavior never drops outbox items or creates duplicate backend records.
+  seed: 2048
+  timeout_seconds: 120
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: inject_latency
+      action: fault.inject
+      module: offline
+      profile: high_latency
+      params:
+        latency_ms: 1200
+
+    - id: create_note
+      action: ui.run
+      flow: create-note.yaml
+      params:
+        title: "Latency Retry Note"
+        body: "Verify idempotency under delayed responses"
+
+    - id: restore_network
+      action: fault.restore
+      module: offline
+
+    - id: wait_outbox_cleared
+      action: wait_for
+      source: instrumentation
+      condition: outbox.pendingCount == 0
+      timeout_seconds: 30
+
+    - id: verify_single_local_note
+      action: assert
+      adapter: instrumentation
+      check: notes.totalCount == 1
+      level: verified
+
+    - id: assert_no_crash
+      action: assert
+      adapter: system
+      check: app.crashed == false
+      level: verified
