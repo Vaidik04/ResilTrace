@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResilTrace Report — {{ result.scenario_id }}</title>
+  <style>
+    :root {
+      --bg: #0f141b;
+      --surface: #171f2b;
+      --border: #263244;
+      --text: #e6edf3;
+      --muted: #93a4b8;
+      --pass: #2ea043;
+      --fail: #da3633;
+      --inconclusive: #d29922;
+      --unsupported: #6e7681;
+      --accent: #58a6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+      color: #fff;
+    }
+    .badge-PASS { background: var(--pass); }
+    .badge-FAIL { background: var(--fail); }
+    .badge-INCONCLUSIVE { background: var(--inconclusive); color: #111; }
+    .badge-UNSUPPORTED { background: var(--unsupported); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+    }
+    h1, h2 { margin: 0 0 10px 0; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.05rem; color: var(--accent); }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+    .meta-item span { display: block; color: var(--muted); font-size: 0.78rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    code {
+      background: #0d1117;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.84rem;
+    }
+    .level-tag {
+      font-size: 0.75rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .level-VERIFIED { color: #7ee787; border-color: #2ea043; }
+    .level-OBSERVED { color: #e3b341; border-color: #d29922; }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .shot-card {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .shot-card img { max-width: 100%; border-radius: 4px; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>{{ result.scenario_id }}</h1>
+        <div style="color: var(--muted); font-size: 0.88rem;">
+          Run <code>{{ result.run_id }}</code> · Package <code>{{ result.app_package }}</code>
+        </div>
+      </div>
+      <div>
+        <span class="badge badge-{{ result.status.value }}">{{ result.status.value }}</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Diagnosis &amp; Replay</h2>
+      <p style="margin-top: 4px;">{{ result.diagnosis }}</p>
+      <div class="meta-grid">
+        <div class="meta-item"><span>Target Device</span><code>{{ result.device.serial }}</code> ({{ result.device.model }}, API {{ result.device.api_level }})</div>
+        <div class="meta-item"><span>Deterministic Seed</span><code>{{ result.seed }}</code></div>
+        <div class="meta-item"><span>Duration</span>{{ result.duration_seconds }}s</div>
+        <div class="meta-item"><span>Device Cleanup</span>{{ "Verified" if result.cleanup_verified else "Errors: " ~ (result.cleanup_errors | join(", ")) }}</div>
+      </div>
+      <p style="margin-bottom: 0; color: var(--muted); font-size: 0.84rem;">
+        Replay command: <code>resiltrace replay {{ result.run_id }}</code>
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Assertions ({{ result.assertions | length }})</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>Adapter</th>
+            <th>Proof</th>
+            <th>Expression</th>
+            <th>Status</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in result.assertions %}
+          <tr>
+            <td><code>{{ a.step_id }}</code></td>
+            <td>{{ a.adapter }}</td>
+            <td><span class="level-tag level-{{ a.evidence_level.value }}">{{ a.evidence_level.value }}</span></td>
+            <td><code>{{ a.expression }}</code></td>
+            <td><span class="badge badge-{{ a.status.value }}" style="padding: 2px 8px; font-size: 0.75rem;">{{ a.status.value }}</span></td>
+            <td>{{ a.message }}</td>
+          </tr>
+          {% endfor %}
+          {% if not result.assertions %}
+          <tr><td colspan="6" style="color: var(--muted);">No assertions recorded.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Execution Timeline</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Offset</th>
+            <th>Category</th>
+            <th>Step</th>
+            <th>Event</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in result.timeline %}
+          <tr>
+            <td><code>{{ "%.3fs" | format(ev.offset_ms / 1000.0) }}</code></td>
+            <td>{{ ev.category }}</td>
+            <td>{% if ev.step_id %}<code>{{ ev.step_id }}</code>{% else %}-{% endif %}</td>
+            <td>{{ ev.message }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.screenshots %}
+    <div class="card">
+      <h2>Captured Screenshots</h2>
+      <div class="shots">
+        {% for s in result.screenshots %}
+        <div class="shot-card">
+          <img src="{{ s }}" alt="{{ s }}" />
+          <div>{{ s }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>

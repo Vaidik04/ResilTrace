@@ -1,0 +1,202 @@
+"""End-to-end mocked tests for ScenarioExecutor and HTML/JSON report output."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import httpx
+
+from resiltrace.adapters.backend import BackendFixtureAdapter
+from resiltrace.adapters.instrumentation import InstrumentationAdapter
+from resiltrace.adapters.ui_base import UIRunResult
+from resiltrace.core.executor import ScenarioExecutor
+from resiltrace.core.models import (
+    BackendFixtureConfig,
+    DeviceCapabilities,
+    VerdictStatus,
+)
+from resiltrace.core.scenario import load_scenario
+from resiltrace.reporting.json_report import load_json_report
+
+
+class _StubUiAdapter:
+    name = "maestro"
+
+    def check_available(self) -> tuple[bool, str]:
+        return True, "ok"
+
+    def run_flow(
+        self,
+        serial: str,
+        flow_path: Path,
+        params: dict[str, str],
+        artifacts_dir: Path,
+        timeout_seconds: float,
+    ) -> UIRunResult:
+        return UIRunResult(
+            success=True, driver="maestro", flow_path=str(flow_path), duration_seconds=0.1
+        )
+
+
+def _write_demo_scenario(tmp_path: Path) -> Path:
+    flows = tmp_path / "flows"
+    flows.mkdir()
+    (flows / "create-note.yaml").write_text(
+        "appId: com.resiltrace.offlinenotes\n", encoding="utf-8"
+    )
+    scenario_file = tmp_path / "offline-create.yaml"
+    scenario_file.write_text(
+        """
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  install_mode: never
+  clear_data_before_run: false
+driver:
+  type: maestro
+  flows_dir: ./flows
+probes:
+  instrumentation:
+    enabled: true
+  backend_fixture:
+    base_url: http://127.0.0.1:8787
+scenario:
+  id: offline-create-demo
+  seed: 1042
+  steps:
+    - id: launch
+      action: app.launch
+    - id: offline
+      action: fault.inject
+      module: offline
+      profile: airplane_disconnect
+    - id: create
+      action: ui.run
+      flow: create-note.yaml
+    - id: check_outbox_pending
+      action: assert
+      adapter: instrumentation
+      check: outbox.pendingCount == 1
+    - id: restore_net
+      action: fault.restore
+      module: offline
+    - id: wait_synced
+      action: wait_for
+      source: instrumentation
+      condition: outbox.pendingCount == 0
+      timeout_seconds: 2
+      poll_interval_ms: 100
+    - id: check_backend
+      action: assert
+      adapter: backend_fixture
+      check: notes.countByClientId("note-1042") == 1
+""",
+        encoding="utf-8",
+    )
+    return scenario_file
+
+
+def test_executor_pass_and_generates_reports(tmp_path: Path) -> None:
+    scenario_file = _write_demo_scenario(tmp_path)
+    spec = load_scenario(scenario_file)
+
+    adb = MagicMock()
+    adb.pidof.return_value = 4242
+    adb.is_package_debuggable.return_value = True
+    adb.shell.return_value = "1"
+    adb.run.side_effect = [
+        MagicMock(returncode=0, stdout=""),  # logcat -c
+        MagicMock(
+            returncode=0,
+            stdout='Result: Bundle[{result={"outbox": {"pendingCount": 1}}}]',
+        ),
+        MagicMock(
+            returncode=0,
+            stdout='Result: Bundle[{result={"outbox": {"pendingCount": 0}}}]',
+        ),
+        MagicMock(returncode=0, stdout=""),  # logcat -d
+    ]
+
+    def backend_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/_resiltrace/reset":
+            return httpx.Response(200, json={"ok": True})
+        if request.url.path == "/_resiltrace/verify":
+            return httpx.Response(200, json={"client_id": "note-1042", "count": 1})
+        return httpx.Response(404)
+
+    backend = BackendFixtureAdapter(
+        BackendFixtureConfig(), transport=httpx.MockTransport(backend_handler)
+    )
+    probe = InstrumentationAdapter(adb, "com.resiltrace.offlinenotes")
+
+    executor = ScenarioExecutor(
+        adb=adb,
+        ui_adapter=_StubUiAdapter(),
+        backend_adapter=backend,
+        instrumentation_adapter=probe,
+    )
+    caps = DeviceCapabilities(
+        serial="emulator-5554",
+        model="Pixel_6",
+        api_level=35,
+        is_emulator=True,
+        emulator_console_available=False,
+    )
+    out_dir = tmp_path / "results"
+    result = executor.execute(spec, scenario_file, output_root=out_dir, capabilities=caps)
+
+    assert result.status == VerdictStatus.PASS
+    assert result.cleanup_verified is True
+    assert (Path(result.artifacts_dir) / "result.json").exists()
+    html_file = Path(result.artifacts_dir) / "report.html"
+    assert html_file.exists()
+    html_text = html_file.read_text(encoding="utf-8")
+    assert "offline-create-demo" in html_text
+    assert "VERIFIED" in html_text
+
+    reloaded = load_json_report(Path(result.artifacts_dir) / "result.json")
+    assert reloaded.seed == 1042
+    backend.close()
+
+
+def test_executor_detects_bug_and_runs_cleanup_on_failure(tmp_path: Path) -> None:
+    scenario_file = _write_demo_scenario(tmp_path)
+    spec = load_scenario(scenario_file)
+
+    adb = MagicMock()
+    adb.pidof.return_value = 4242
+    adb.is_package_debuggable.return_value = True
+    adb.shell.return_value = "1"
+    # Simulate bug: outbox was dropped immediately (pendingCount == 0 while offline)
+    adb.run.return_value = MagicMock(
+        returncode=0,
+        stdout='Result: Bundle[{result={"outbox": {"pendingCount": 0}}}]',
+    )
+
+    def backend_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/_resiltrace/reset":
+            return httpx.Response(200, json={"ok": True})
+        return httpx.Response(200, json={"client_id": "note-1042", "count": 0})
+
+    backend = BackendFixtureAdapter(
+        BackendFixtureConfig(), transport=httpx.MockTransport(backend_handler)
+    )
+    probe = InstrumentationAdapter(adb, "com.resiltrace.offlinenotes")
+    executor = ScenarioExecutor(
+        adb=adb,
+        ui_adapter=_StubUiAdapter(),
+        backend_adapter=backend,
+        instrumentation_adapter=probe,
+    )
+    caps = DeviceCapabilities(
+        serial="emulator-5554", is_emulator=True, emulator_console_available=False
+    )
+    result = executor.execute(
+        spec, scenario_file, output_root=tmp_path / "results", capabilities=caps
+    )
+
+    assert result.status == VerdictStatus.FAIL
+    assert "check_outbox_pending" in result.diagnosis
+    assert result.cleanup_verified is True
+    backend.close()
