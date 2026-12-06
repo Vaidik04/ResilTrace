@@ -1,0 +1,55 @@
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  apk: ./sample-app/app/build/outputs/apk/debug/app-debug.apk
+  install_mode: if_missing
+  clear_data_before_run: true
+
+driver:
+  type: adb_ui
+  flows_dir: ./sample-app/flows
+
+probes:
+  instrumentation:
+    enabled: true
+    authority: com.resiltrace.offlinenotes.resiltrace.probe
+
+scenario:
+  id: bug-detection-demo
+  description: >
+    Demonstrates ResilTrace catching a silent outbox-drop bug even though the UI reports "Saved locally".
+  seed: 1042
+  timeout_seconds: 90
+  steps:
+    - id: launch
+      action: app.launch
+
+    - id: enable_simulated_bug
+      action: probe.configure
+      mode: drop_outbox_on_error
+
+    - id: go_offline
+      action: fault.inject
+      module: offline
+      profile: airplane_disconnect
+
+    - id: create_note_offline
+      action: ui.run
+      flow: create-note.adb.yaml
+      params:
+        title: "Bug Demo Note"
+        body: "UI says saved, outbox gets dropped"
+
+    - id: capture_bug_state
+      action: evidence.capture
+      label: bug_demo_after_save
+
+    - id: verify_outbox_survived
+      action: assert
+      adapter: instrumentation
+      check: outbox.pendingCount == 1
+      level: verified
+
+    - id: reconnect
+      action: fault.restore
+      module: offline

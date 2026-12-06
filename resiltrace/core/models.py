@@ -107,6 +107,7 @@ StepAction = Literal[
     "app.restart",
     "fault.inject",
     "fault.restore",
+    "probe.configure",
     "ui.run",
     "wait_for",
     "assert",

@@ -201,3 +201,45 @@ def test_executor_detects_bug_and_runs_cleanup_on_failure(tmp_path: Path) -> Non
     assert "check_outbox_pending" in result.diagnosis
     assert result.cleanup_verified is True
     backend.close()
+
+
+def test_executor_probe_configure_calls_set_debug_mode(tmp_path: Path) -> None:
+    scenario_file = tmp_path / "probe-cfg.yaml"
+    scenario_file.write_text(
+        """
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  install_mode: never
+  clear_data_before_run: false
+driver:
+  type: none
+probes:
+  instrumentation:
+    enabled: true
+scenario:
+  id: probe-cfg-test
+  steps:
+    - id: set_bug
+      action: probe.configure
+      mode: drop_outbox_on_error
+""",
+        encoding="utf-8",
+    )
+    spec = load_scenario(scenario_file)
+
+    adb = MagicMock()
+    adb.is_package_debuggable.return_value = True
+    adb.run.return_value = MagicMock(
+        returncode=0,
+        stdout='Result: Bundle[{result={"ok": true, "mode": "drop_outbox_on_error"}}]',
+    )
+    probe = InstrumentationAdapter(adb, "com.resiltrace.offlinenotes")
+    executor = ScenarioExecutor(adb=adb, instrumentation_adapter=probe)
+    caps = DeviceCapabilities(serial="emulator-5554", is_emulator=True)
+
+    result = executor.execute(
+        spec, scenario_file, output_root=tmp_path / "results", capabilities=caps
+    )
+    assert result.status == VerdictStatus.PASS
+    assert any("drop_outbox_on_error" in ev.message for ev in result.timeline)

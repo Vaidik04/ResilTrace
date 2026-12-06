@@ -297,6 +297,27 @@ class ScenarioExecutor:
             ctx.timeline.emit("fault", f"Restored {step.module}", step_id=step.id)
             return
 
+        if step.action == "probe.configure":
+            mode = step.mode or str(step.params.get("mode", "none"))
+            if engine.instrumentation is None:
+                assertions.append(
+                    AssertionResult(
+                        step_id=step.id,
+                        adapter="instrumentation",
+                        expression=f"probe.configure({mode})",
+                        status=VerdictStatus.UNSUPPORTED,
+                        evidence_level=EvidenceLevel.VERIFIED,
+                        required=step.required,
+                        message="Instrumentation probe is not enabled in scenario.probes.",
+                    )
+                )
+                return
+            engine.instrumentation.call(serial, "set_debug_mode", {"mode": mode})
+            ctx.timeline.emit(
+                "system", f"Configured debug probe mode='{mode}'", step_id=step.id
+            )
+            return
+
         if step.action == "ui.run":
             assert step.flow is not None
             flows_dir = resolve_asset_path(ctx.spec.driver.flows_dir, ctx.scenario_dir)
