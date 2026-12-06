@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -48,6 +49,11 @@ def parse_ui_hierarchy(xml_text: str) -> list[UiNode]:
             )
         )
     return nodes
+
+
+def escape_adb_input_text(text: str) -> str:
+    """Encode spaces as `%s` and shell-quote metacharacters for `adb shell input text`."""
+    return shlex.quote(text.replace(" ", "%s"))
 
 
 def interpolate_params(value: str, params: dict[str, str]) -> str:
@@ -157,8 +163,8 @@ class AdbUiAdapter:
 
         if "input_text" in step:
             text = interpolate_params(str(step["input_text"]), params)
-            escaped = text.replace(" ", "%s")
-            self.adb.shell(serial, f"input text '{escaped}'", check=False)
+            escaped = escape_adb_input_text(text)
+            self.adb.shell(serial, f"input text {escaped}", check=False)
             return True, None
 
         if "assert_text" in step:

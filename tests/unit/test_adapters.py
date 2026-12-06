@@ -7,7 +7,11 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from resiltrace.adapters.adb_ui import interpolate_params, parse_ui_hierarchy
+from resiltrace.adapters.adb_ui import (
+    escape_adb_input_text,
+    interpolate_params,
+    parse_ui_hierarchy,
+)
 from resiltrace.adapters.backend import BackendFixtureAdapter
 from resiltrace.adapters.instrumentation import (
     InstrumentationAdapter,
@@ -63,3 +67,10 @@ def test_backend_fixture_adapter_with_mock_transport() -> None:
     res = adapter.verify_client_record("note-1042")
     assert res == {"client_id": "note-1042", "count": 1}
     adapter.close()
+
+
+def test_escape_adb_input_text_handles_quotes_and_spaces() -> None:
+    assert escape_adb_input_text("Offline Note") == "Offline%sNote"
+    escaped = escape_adb_input_text("It's & ok")
+    assert "%s" in escaped
+    assert escaped.startswith("'")
