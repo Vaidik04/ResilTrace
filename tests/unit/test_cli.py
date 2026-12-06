@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 from typer.testing import CliRunner
 
 from resiltrace.cli.main import app
+from resiltrace.core.models import DeviceCapabilities, RunResult, VerdictStatus
+from resiltrace.reporting.json_report import write_json_report
 
 runner = CliRunner()
 
@@ -35,3 +38,27 @@ def test_cli_doctor_runs() -> None:
     res = runner.invoke(app, ["doctor"])
     assert res.exit_code in (0, 1)
     assert "ResilTrace Environment Doctor" in res.stdout
+
+
+def test_cli_runs_lists_saved_results(tmp_path: Path) -> None:
+    run_dir = tmp_path / "20261206-120000_smoke_abc123"
+    now = datetime.now(tz=UTC)
+    result = RunResult(
+        run_id="20261206-120000_smoke_abc123",
+        scenario_id="smoke-offline",
+        seed=42,
+        status=VerdictStatus.PASS,
+        diagnosis="All passed",
+        device=DeviceCapabilities(serial="emulator-5554", api_level=36, is_emulator=True),
+        app_package="com.resiltrace.offlinenotes",
+        started_at=now,
+        finished_at=now,
+        duration_seconds=2.5,
+        artifacts_dir=str(run_dir),
+    )
+    write_json_report(result, run_dir / "result.json")
+
+    res = runner.invoke(app, ["runs", "--output", str(tmp_path)])
+    assert res.exit_code == 0
+    assert "smoke-offline" in res.stdout
+    assert "PASS" in res.stdout

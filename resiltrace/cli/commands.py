@@ -17,6 +17,7 @@ from resiltrace.cli.output import (
     exit_code_for_verdict,
     print_devices_table,
     print_run_summary,
+    print_runs_table,
 )
 from resiltrace.core.executor import ScenarioExecutor
 from resiltrace.core.scenario import ScenarioLoadError, load_scenario, validate_scenario_assets
@@ -257,6 +258,34 @@ def report_cmd(
     console.print(f"HTML report ready: {html_path}")
     if open_browser:
         webbrowser.open(html_path.resolve().as_uri())
+
+
+def runs_cmd(
+    output_dir: Path = Path("resiltrace-results"),
+    limit: int = 20,
+) -> None:
+    """List past scenario executions stored under `output_dir`."""
+    if not output_dir.exists():
+        console.print(f"[yellow]No results directory found at {output_dir}.[/yellow]")
+        return
+
+    loaded = []
+    for entry in sorted((p for p in output_dir.iterdir() if p.is_dir()), reverse=True):
+        result_file = entry / "result.json"
+        if not result_file.exists():
+            continue
+        try:
+            loaded.append(load_json_report(result_file))
+        except Exception:  # noqa: BLE001 — skip corrupted/partial folders
+            continue
+        if len(loaded) >= limit:
+            break
+
+    if not loaded:
+        console.print(f"[yellow]No completed runs found in {output_dir}.[/yellow]")
+        return
+
+    print_runs_table(loaded)
 
 
 def cleanup_cmd(device: str | None = None) -> None:

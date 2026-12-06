@@ -81,3 +81,26 @@ def print_run_summary(result: RunResult) -> None:
                 a.message,
             )
         console.print(table)
+
+
+def print_runs_table(runs: list[RunResult]) -> None:
+    """Display a summary table of recorded runs sorted newest-first."""
+    table = Table(title="ResilTrace Run History")
+    table.add_column("Run ID", style="cyan")
+    table.add_column("Scenario")
+    table.add_column("Status")
+    table.add_column("Seed")
+    table.add_column("Device")
+    table.add_column("Duration")
+
+    for r in runs:
+        c = _STATUS_COLORS.get(r.status, "white")
+        table.add_row(
+            r.run_id,
+            r.scenario_id,
+            f"[{c}]{r.status.value}[/{c}]",
+            str(r.seed),
+            r.device.serial,
+            f"{r.duration_seconds}s",
+        )
+    console.print(table)

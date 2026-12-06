@@ -16,6 +16,7 @@ from resiltrace.cli.commands import (
     replay_cmd,
     report_cmd,
     run_cmd,
+    runs_cmd,
     validate_cmd,
 )
 
@@ -113,6 +114,19 @@ def report(
 ) -> None:
     """View or regenerate a report from an existing run bundle."""
     report_cmd(run_ref, fmt=fmt, output_dir=output, open_browser=open_browser)
+
+
+@app.command("runs")
+def runs(
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Directory containing run bundles.")
+    ] = Path("resiltrace-results"),
+    limit: Annotated[
+        int, typer.Option("--limit", "-n", help="Maximum recent runs to display.")
+    ] = 20,
+) -> None:
+    """List past scenario runs and their verdicts."""
+    runs_cmd(output_dir=output, limit=limit)
 
 
 @app.command("cleanup")
