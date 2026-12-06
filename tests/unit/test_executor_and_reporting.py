@@ -154,6 +154,7 @@ def test_executor_pass_and_generates_reports(tmp_path: Path) -> None:
     html_text = html_file.read_text(encoding="utf-8")
     assert "offline-create-demo" in html_text
     assert "VERIFIED" in html_text
+    assert "Network Events" in html_text
 
     reloaded = load_json_report(Path(result.artifacts_dir) / "result.json")
     assert reloaded.seed == 1042

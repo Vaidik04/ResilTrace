@@ -206,6 +206,30 @@
       </div>
     </div>
     {% endif %}
+
+    {% if network_events_raw or device_events_raw or logcat_tail %}
+    <div class="card">
+      <h2>Raw Evidence Logs</h2>
+      {% if network_events_raw and network_events_raw != "[]" %}
+      <details style="margin-bottom: 10px;">
+        <summary style="cursor: pointer; color: var(--accent);">Network Events (logs/network-events.json)</summary>
+        <pre style="background:#0d1117; padding:12px; border-radius:6px; overflow-x:auto; font-size:0.8rem;">{{ network_events_raw }}</pre>
+      </details>
+      {% endif %}
+      {% if device_events_raw and device_events_raw != "[]" %}
+      <details style="margin-bottom: 10px;">
+        <summary style="cursor: pointer; color: var(--accent);">Device Events (logs/device-events.json)</summary>
+        <pre style="background:#0d1117; padding:12px; border-radius:6px; overflow-x:auto; font-size:0.8rem;">{{ device_events_raw }}</pre>
+      </details>
+      {% endif %}
+      {% if logcat_tail %}
+      <details>
+        <summary style="cursor: pointer; color: var(--accent);">Redacted Logcat Tail (logs/logcat.txt)</summary>
+        <pre style="background:#0d1117; padding:12px; border-radius:6px; overflow-x:auto; font-size:0.78rem; max-height:380px;">{{ logcat_tail }}</pre>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </body>
 </html>
