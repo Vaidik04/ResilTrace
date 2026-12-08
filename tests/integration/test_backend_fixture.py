@@ -42,9 +42,11 @@ def test_backend_fixture_idempotency_and_duplicate_bug_detection() -> None:
     )
     assert r2.status_code == 200
 
-    # Verify logical count is exactly 1 after retry recovery.
+    # Verify logical count is exactly 1 after retry recovery (both filtered and summary).
     verify_ok = client.get("/_resiltrace/verify", params={"client_id": "note-1042"}).json()
     assert verify_ok["count"] == 1
+    verify_summary = client.get("/_resiltrace/verify").json()
+    assert verify_summary["total_count"] == 1
 
     # Now enable duplicate_on_retry bug and verify count becomes 2.
     client.post("/_resiltrace/reset")

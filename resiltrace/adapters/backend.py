@@ -36,21 +36,24 @@ class BackendFixtureAdapter:
         except httpx.HTTPError as exc:
             raise BackendAdapterError(f"Failed to reset backend fixture: {exc}") from exc
 
-    def verify_client_record(self, client_id: str) -> dict[str, Any]:
+    def verify_client_record(self, client_id: str | None = None) -> dict[str, Any]:
+        params = {"client_id": client_id} if client_id is not None else None
         try:
-            resp = self._client.get(
-                self.config.verify_endpoint,
-                params={"client_id": client_id},
-            )
+            resp = self._client.get(self.config.verify_endpoint, params=params)
             resp.raise_for_status()
             data = resp.json()
             if not isinstance(data, dict):
                 raise BackendAdapterError(f"Expected JSON object from backend, got {type(data)}")
             return data
         except (httpx.HTTPError, ValueError) as exc:
+            label = client_id or "summary"
             raise BackendAdapterError(
-                f"Backend verification request failed for client_id='{client_id}': {exc}"
+                f"Backend verification request failed for '{label}': {exc}"
             ) from exc
+
+    def verify_summary(self) -> dict[str, Any]:
+        """Query aggregate backend record counts without filtering by client_id."""
+        return self.verify_client_record(None)
 
     def close(self) -> None:
         self._client.close()

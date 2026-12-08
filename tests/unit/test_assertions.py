@@ -111,6 +111,17 @@ def test_verification_engine_end_to_end_layers(tmp_path: Path) -> None:
     assert r_backend.actual == 2
     assert r_backend.expected == 1
 
+    r_total = engine.evaluate(
+        ScenarioStep(
+            id="check_total",
+            action="assert",
+            adapter="backend_fixture",
+            check="notes.totalCount == 2",
+        ),
+        ctx,
+    )
+    assert r_total.status == VerdictStatus.PASS
+
     verdict, diag = aggregate_verdict([r_probe, r_backend])
     assert verdict == VerdictStatus.FAIL
     assert "check_dup" in diag

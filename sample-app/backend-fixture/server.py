@@ -153,17 +153,24 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
         return {"reset": True}
 
     @app.get("/_resiltrace/verify")
-    def verify_client_record(client_id: str) -> dict[str, Any]:
+    def verify_client_record(client_id: str | None = None) -> dict[str, Any]:
         with lock:
-            rows = conn.execute(
-                "SELECT id, client_id, title, body, version, created_at "
-                "FROM notes WHERE client_id = ? ORDER BY id ASC",
-                (client_id,),
-            ).fetchall()
+            if client_id is None:
+                rows = conn.execute(
+                    "SELECT id, client_id, title, body, version, created_at "
+                    "FROM notes ORDER BY id ASC"
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, client_id, title, body, version, created_at "
+                    "FROM notes WHERE client_id = ? ORDER BY id ASC",
+                    (client_id,),
+                ).fetchall()
             records = [dict(row) for row in rows]
         return {
             "client_id": client_id,
             "count": len(records),
+            "total_count": len(records),
             "records": records,
         }
 

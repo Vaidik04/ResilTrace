@@ -167,17 +167,25 @@ class VerificationEngine:
 
     def _build_backend_scope(self) -> dict[str, Any]:
         backend = self.backend
-        assert backend is not None
+        if backend is None:
+            raise RuntimeError("Backend adapter missing")
+        return {"notes": _BackendNotesProxy(backend)}
 
-        def count_by_client_id(client_id: str) -> int:
-            payload = backend.verify_client_record(client_id)
-            return int(payload.get("count", 0))
 
-        return {
-            "notes": {
-                "countByClientId": count_by_client_id,
-            }
-        }
+class _BackendNotesProxy:
+    """Lazy DSL proxy exposing backend fixture summary and client-filtered counts."""
+
+    def __init__(self, backend: BackendFixtureAdapter) -> None:
+        self._backend = backend
+
+    @property
+    def totalCount(self) -> int:  # noqa: N802 — matches scenario DSL camelCase
+        payload = self._backend.verify_summary()
+        return int(payload.get("total_count", payload.get("count", 0)))
+
+    def countByClientId(self, client_id: str) -> int:  # noqa: N802
+        payload = self._backend.verify_client_record(client_id)
+        return int(payload.get("count", 0))
 
 
 def aggregate_verdict(
