@@ -73,11 +73,15 @@ Start the local backend fixture:
 python sample-app/backend-fixture/server.py --port 8787
 ```
 
-Run the offline recovery scenario on an emulator:
+Run a single scenario or an entire directory suite on an emulator:
 
 ```powershell
 resiltrace validate scenarios/offline/offline-create-and-recover.yaml
 resiltrace run scenarios/offline/offline-create-and-recover.yaml --device emulator-5554
+
+# Or run all scenarios in a directory and list recent runs
+resiltrace run scenarios/offline/ --device emulator-5554
+resiltrace runs
 ```
 
 Open `resiltrace-results/<run-id>/report.html` to inspect the timestamped timeline, screenshots, assertions, and replay command (`resiltrace replay <run-id>`).

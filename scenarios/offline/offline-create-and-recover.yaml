@@ -71,6 +71,12 @@ scenario:
       timeout_seconds: 30
       poll_interval_ms: 500
 
+    - id: verify_backend_synced_once
+      action: assert
+      adapter: backend_fixture
+      check: notes.totalCount == 1
+      level: verified
+
     - id: capture_recovered
       action: evidence.capture
       label: after_reconnect_sync
