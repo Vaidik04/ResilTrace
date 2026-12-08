@@ -62,3 +62,11 @@ def test_cli_runs_lists_saved_results(tmp_path: Path) -> None:
     assert res.exit_code == 0
     assert "smoke-offline" in res.stdout
     assert "PASS" in res.stdout
+
+
+def test_cli_run_empty_directory_returns_exit_2(tmp_path: Path) -> None:
+    empty_dir = tmp_path / "empty_scenarios"
+    empty_dir.mkdir()
+    res = runner.invoke(app, ["run", str(empty_dir)])
+    assert res.exit_code == 2
+    assert "No scenario YAML files found" in res.stdout

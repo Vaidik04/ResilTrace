@@ -20,6 +20,7 @@ from resiltrace.cli.output import (
     print_runs_table,
 )
 from resiltrace.core.executor import ScenarioExecutor
+from resiltrace.core.models import VerdictStatus
 from resiltrace.core.scenario import ScenarioLoadError, load_scenario, validate_scenario_assets
 from resiltrace.devices.adb import AdbClient, AdbCommandError
 from resiltrace.devices.capabilities import probe_capabilities
@@ -176,6 +177,14 @@ def validate_cmd(scenario_path: Path) -> None:
     )
 
 
+_VERDICT_SEVERITY: dict[VerdictStatus, int] = {
+    VerdictStatus.PASS: 0,
+    VerdictStatus.FAIL: 1,
+    VerdictStatus.INCONCLUSIVE: 2,
+    VerdictStatus.UNSUPPORTED: 3,
+}
+
+
 def run_cmd(
     scenario_path: Path,
     device: str | None = None,
@@ -183,29 +192,48 @@ def run_cmd(
     output_dir: Path = Path("resiltrace-results"),
     no_cleanup: bool = False,
 ) -> None:
-    """Execute a ResilTrace reliability scenario against an Android device or emulator."""
-    try:
-        spec = load_scenario(scenario_path)
-    except ScenarioLoadError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=2) from exc
+    """Execute a scenario YAML file or directory suite against an Android target."""
+    if scenario_path.is_dir():
+        targets = sorted(
+            p for p in scenario_path.rglob("*") if p.is_file() and p.suffix in (".yaml", ".yml")
+        )
+        if not targets:
+            console.print(f"[red]No scenario YAML files found in {scenario_path}[/red]")
+            raise typer.Exit(code=2)
+    else:
+        targets = [scenario_path]
+
+    loaded = []
+    for path in targets:
+        try:
+            loaded.append((path, load_scenario(path)))
+        except ScenarioLoadError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(code=2) from exc
 
     executor = ScenarioExecutor()
-    try:
-        result = executor.execute(
-            spec,
-            scenario_path,
-            device_serial=device,
-            seed_override=seed,
-            output_root=output_dir,
-            skip_cleanup=no_cleanup,
-        )
-    except (DeviceSelectionError, AdbCommandError) as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=1) from exc
+    results = []
+    for path, spec in loaded:
+        try:
+            result = executor.execute(
+                spec,
+                path,
+                device_serial=device,
+                seed_override=seed,
+                output_root=output_dir,
+                skip_cleanup=no_cleanup,
+            )
+        except (DeviceSelectionError, AdbCommandError) as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        results.append(result)
+        print_run_summary(result)
 
-    print_run_summary(result)
-    raise typer.Exit(code=exit_code_for_verdict(result.status))
+    if len(results) > 1:
+        print_runs_table(results)
+
+    worst = max(results, key=lambda r: _VERDICT_SEVERITY.get(r.status, 1))
+    raise typer.Exit(code=exit_code_for_verdict(worst.status))
 
 
 def replay_cmd(

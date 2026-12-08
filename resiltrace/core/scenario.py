@@ -77,6 +77,35 @@ def validate_scenario_assets(spec: ScenarioSpec, scenario_path: Path) -> list[Va
                         )
                     )
 
+    for step in spec.scenario.steps:
+        if (
+            step.action == "probe.configure"
+            or step.adapter in ("instrumentation", "database", "application_state")
+            or step.source in ("instrumentation", "database", "application_state")
+        ) and not spec.probes.instrumentation.enabled:
+            issues.append(
+                ValidationIssue(
+                    location=f"scenario.steps.{step.id}",
+                    message=(
+                        "Step requires instrumentation probe, "
+                        "but probes.instrumentation.enabled is false."
+                    ),
+                )
+            )
+        if (
+            step.adapter in ("backend", "backend_fixture")
+            or step.source in ("backend", "backend_fixture")
+        ) and spec.probes.backend_fixture is None:
+            issues.append(
+                ValidationIssue(
+                    location=f"scenario.steps.{step.id}",
+                    message=(
+                        "Step requires backend fixture, "
+                        "but probes.backend_fixture is not configured."
+                    ),
+                )
+            )
+
     return issues
 
 

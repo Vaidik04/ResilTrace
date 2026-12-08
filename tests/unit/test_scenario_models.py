@@ -112,3 +112,28 @@ def test_export_json_schema(tmp_path: Path) -> None:
     content = out.read_text(encoding="utf-8")
     assert "ScenarioSpec" in content
     assert VerdictStatus.PASS.value == "PASS" or "ScenarioDefinition" in content
+
+
+def test_validate_catches_disabled_probe_usage(tmp_path: Path) -> None:
+    scenario_file = tmp_path / "bad_probe.yaml"
+    scenario_file.write_text(
+        """
+version: 1
+app:
+  package: com.example.app
+driver:
+  type: none
+scenario:
+  id: disabled-probe
+  steps:
+    - id: check_db
+      action: assert
+      adapter: instrumentation
+      check: outbox.pendingCount == 0
+""",
+        encoding="utf-8",
+    )
+    spec = load_scenario(scenario_file)
+    issues = validate_scenario_assets(spec, scenario_file)
+    assert len(issues) == 1
+    assert "probes.instrumentation.enabled" in issues[0].message
