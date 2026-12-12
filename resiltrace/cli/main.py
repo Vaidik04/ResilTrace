@@ -82,9 +82,19 @@ def run(
     no_cleanup: Annotated[
         bool, typer.Option("--no-cleanup", help="Skip automatic post-run device restoration.")
     ] = False,
+    junit: Annotated[
+        Path | None, typer.Option("--junit", help="Optional path to write JUnit XML results.")
+    ] = None,
 ) -> None:
-    """Execute a reliability scenario against an Android device or emulator."""
-    run_cmd(scenario, device=device, seed=seed, output_dir=output, no_cleanup=no_cleanup)
+    """Execute a reliability scenario or directory suite against an Android target."""
+    run_cmd(
+        scenario,
+        device=device,
+        seed=seed,
+        output_dir=output,
+        no_cleanup=no_cleanup,
+        junit_path=junit,
+    )
 
 
 @app.command("replay")
@@ -104,7 +114,7 @@ def replay(
 @app.command("report")
 def report(
     run_ref: Annotated[str, typer.Argument(help="Run ID, path, or 'latest'.")] = "latest",
-    fmt: Annotated[str, typer.Option("--format", "-f", help="html or json.")] = "html",
+    fmt: Annotated[str, typer.Option("--format", "-f", help="html, json, or junit.")] = "html",
     output: Annotated[
         Path, typer.Option("--output", "-o", help="Directory containing run bundles.")
     ] = Path("resiltrace-results"),

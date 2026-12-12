@@ -29,6 +29,7 @@ from resiltrace.devices.manager import DeviceManager, DeviceSelectionError
 from resiltrace.faults.registry import emergency_restore_device
 from resiltrace.reporting.html_report import write_html_report
 from resiltrace.reporting.json_report import load_json_report
+from resiltrace.reporting.junit_report import render_junit_xml, write_junit_report
 
 
 def doctor_cmd() -> None:
@@ -191,6 +192,7 @@ def run_cmd(
     seed: int | None = None,
     output_dir: Path = Path("resiltrace-results"),
     no_cleanup: bool = False,
+    junit_path: Path | None = None,
 ) -> None:
     """Execute a scenario YAML file or directory suite against an Android target."""
     if scenario_path.is_dir():
@@ -231,6 +233,10 @@ def run_cmd(
 
     if len(results) > 1:
         print_runs_table(results)
+
+    if junit_path is not None:
+        written = write_junit_report(results, junit_path)
+        console.print(f"JUnit XML written: {written}")
 
     worst = max(results, key=lambda r: _VERDICT_SEVERITY.get(r.status, 1))
     raise typer.Exit(code=exit_code_for_verdict(worst.status))
@@ -279,6 +285,9 @@ def report_cmd(
     result = load_json_report(result_file)
     if fmt == "json":
         console.print_json(result.model_dump_json(indent=2))
+        return
+    if fmt == "junit":
+        typer.echo(render_junit_xml([result]))
         return
 
     html_path = write_html_report(result, run_dir / "report.html")

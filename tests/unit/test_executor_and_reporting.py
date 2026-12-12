@@ -298,3 +298,49 @@ scenario:
     assert b"true" in fault_calls[0]
     assert b"false" in fault_calls[1]
     backend.close()
+
+
+def test_junit_xml_report_maps_all_four_verdicts(tmp_path: Path) -> None:
+    import xml.etree.ElementTree as ET
+    from datetime import UTC, datetime
+
+    from resiltrace.core.models import RunResult
+    from resiltrace.reporting.junit_report import write_junit_report
+
+    now = datetime.now(tz=UTC)
+    caps = DeviceCapabilities(serial="emulator-5554", is_emulator=True)
+
+    def _res(sid: str, status: VerdictStatus) -> RunResult:
+        return RunResult(
+            run_id=f"r-{sid}",
+            scenario_id=sid,
+            seed=1,
+            status=status,
+            diagnosis=f"diag-{status.value}",
+            device=caps,
+            app_package="com.resiltrace.offlinenotes",
+            started_at=now,
+            finished_at=now,
+            duration_seconds=1.25,
+            artifacts_dir=str(tmp_path),
+        )
+
+    out = write_junit_report(
+        [
+            _res("s-pass", VerdictStatus.PASS),
+            _res("s-fail", VerdictStatus.FAIL),
+            _res("s-inc", VerdictStatus.INCONCLUSIVE),
+            _res("s-unsup", VerdictStatus.UNSUPPORTED),
+        ],
+        tmp_path / "junit.xml",
+    )
+    root = ET.fromstring(out.read_text(encoding="utf-8"))
+    suite = root.find("testsuite")
+    assert suite is not None
+    assert suite.attrib["tests"] == "4"
+    assert suite.attrib["failures"] == "1"
+    assert suite.attrib["errors"] == "1"
+    assert suite.attrib["skipped"] == "1"
+    assert root.find(".//failure") is not None
+    assert root.find(".//error") is not None
+    assert root.find(".//skipped") is not None
