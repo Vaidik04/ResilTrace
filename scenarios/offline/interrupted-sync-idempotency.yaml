@@ -6,7 +6,7 @@ app:
   clear_data_before_run: true
 
 driver:
-  type: maestro
+  type: adb_ui
   flows_dir: ./sample-app/flows
 
 probes:
@@ -18,40 +18,43 @@ probes:
 
 scenario:
   id: interrupted-sync-idempotency
-  description: Verify high latency + retry behavior never drops outbox items or creates duplicate backend records.
+  description: >
+    Injects a post-commit response drop on the backend fixture so the client retries,
+    then verifies that idempotent retries create exactly one logical record locally and on the server.
   seed: 2048
   timeout_seconds: 120
   steps:
     - id: launch
       action: app.launch
 
-    - id: inject_latency
-      action: fault.inject
-      module: offline
-      profile: high_latency
+    - id: drop_server_response_after_commit
+      action: backend.fault
       params:
-        latency_ms: 1200
+        drop_after_commit: true
+        bug_mode: none
 
     - id: create_note
       action: ui.run
-      flow: create-note.yaml
+      flow: create-note.adb.yaml
       params:
-        title: "Latency Retry Note"
-        body: "Verify idempotency under delayed responses"
-
-    - id: restore_network
-      action: fault.restore
-      module: offline
+        title: "Idempotency Retry Note"
+        body: "Server committed before response dropped"
 
     - id: wait_outbox_cleared
       action: wait_for
       source: instrumentation
       condition: outbox.pendingCount == 0
-      timeout_seconds: 30
+      timeout_seconds: 35
 
     - id: verify_single_local_note
       action: assert
       adapter: instrumentation
+      check: notes.totalCount == 1
+      level: verified
+
+    - id: verify_single_backend_note
+      action: assert
+      adapter: backend_fixture
       check: notes.totalCount == 1
       level: verified
 

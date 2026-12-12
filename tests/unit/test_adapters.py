@@ -57,6 +57,8 @@ def test_backend_fixture_adapter_with_mock_transport() -> None:
             return httpx.Response(200, json={"client_id": cid, "count": 1})
         if request.url.path == "/_resiltrace/reset":
             return httpx.Response(200, json={"reset": True})
+        if request.url.path == "/_resiltrace/faults":
+            return httpx.Response(200, json={"drop_after_commit": True})
         return httpx.Response(404)
 
     adapter = BackendFixtureAdapter(
@@ -64,6 +66,8 @@ def test_backend_fixture_adapter_with_mock_transport() -> None:
         transport=httpx.MockTransport(handler),
     )
     adapter.reset()
+    fault_res = adapter.configure_faults({"drop_after_commit": True})
+    assert fault_res["drop_after_commit"] is True
     res = adapter.verify_client_record("note-1042")
     assert res == {"client_id": "note-1042", "count": 1}
     adapter.close()

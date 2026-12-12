@@ -243,3 +243,58 @@ scenario:
     )
     assert result.status == VerdictStatus.PASS
     assert any("drop_outbox_on_error" in ev.message for ev in result.timeline)
+
+
+def test_executor_backend_fault_applies_and_resets_on_cleanup(tmp_path: Path) -> None:
+    scenario_file = tmp_path / "backend-fault.yaml"
+    scenario_file.write_text(
+        """
+version: 1
+app:
+  package: com.resiltrace.offlinenotes
+  install_mode: never
+  clear_data_before_run: false
+driver:
+  type: none
+probes:
+  backend_fixture:
+    base_url: http://127.0.0.1:8787
+    reset_before_run: false
+scenario:
+  id: backend-fault-test
+  steps:
+    - id: inject_drop
+      action: backend.fault
+      params:
+        drop_after_commit: true
+""",
+        encoding="utf-8",
+    )
+    spec = load_scenario(scenario_file)
+    fault_calls: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/_resiltrace/faults":
+            fault_calls.append(request.content)
+            return httpx.Response(200, json={"drop_after_commit": True})
+        return httpx.Response(404)
+
+    adb = MagicMock()
+    adb.run.return_value = MagicMock(returncode=0, stdout="")
+    backend = BackendFixtureAdapter(
+        BackendFixtureConfig(reset_before_run=False),
+        transport=httpx.MockTransport(handler),
+    )
+    executor = ScenarioExecutor(adb=adb, backend_adapter=backend)
+    caps = DeviceCapabilities(serial="emulator-5554", is_emulator=True)
+
+    result = executor.execute(
+        spec, scenario_file, output_root=tmp_path / "results", capabilities=caps
+    )
+    assert result.status == VerdictStatus.PASS
+    assert result.cleanup_verified is True
+    # Applied drop_after_commit=True, then cleared on CleanupStack
+    assert len(fault_calls) == 2
+    assert b"true" in fault_calls[0]
+    assert b"false" in fault_calls[1]
+    backend.close()

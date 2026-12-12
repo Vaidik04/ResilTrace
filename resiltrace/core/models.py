@@ -77,6 +77,7 @@ class BackendFixtureConfig(BaseModel):
     base_url: str = "http://127.0.0.1:8787"
     verify_endpoint: str = "/_resiltrace/verify"
     reset_endpoint: str = "/_resiltrace/reset"
+    faults_endpoint: str = "/_resiltrace/faults"
     reset_before_run: bool = True
 
 
@@ -108,6 +109,7 @@ StepAction = Literal[
     "fault.inject",
     "fault.restore",
     "probe.configure",
+    "backend.fault",
     "ui.run",
     "wait_for",
     "assert",

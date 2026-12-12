@@ -55,5 +55,17 @@ class BackendFixtureAdapter:
         """Query aggregate backend record counts without filtering by client_id."""
         return self.verify_client_record(None)
 
+    def configure_faults(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Configure server-side faults (e.g. drop_after_commit, fail_next_n, delay_ms)."""
+        try:
+            resp = self._client.post(self.config.faults_endpoint, json=params)
+            resp.raise_for_status()
+            data = resp.json()
+            if not isinstance(data, dict):
+                raise BackendAdapterError(f"Expected JSON object from backend, got {type(data)}")
+            return data
+        except (httpx.HTTPError, ValueError) as exc:
+            raise BackendAdapterError(f"Failed to configure backend faults: {exc}") from exc
+
     def close(self) -> None:
         self._client.close()

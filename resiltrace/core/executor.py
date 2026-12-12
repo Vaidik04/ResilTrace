@@ -318,6 +318,42 @@ class ScenarioExecutor:
             )
             return
 
+        if step.action == "backend.fault":
+            if engine.backend is None:
+                assertions.append(
+                    AssertionResult(
+                        step_id=step.id,
+                        adapter="backend_fixture",
+                        expression="backend.fault",
+                        status=VerdictStatus.UNSUPPORTED,
+                        evidence_level=EvidenceLevel.VERIFIED,
+                        required=step.required,
+                        message="Backend fixture is not configured in scenario.probes.",
+                    )
+                )
+                return
+            applied = engine.backend.configure_faults(step.params)
+            backend_ref = engine.backend
+
+            def _clear_backend_faults() -> None:
+                backend_ref.configure_faults(
+                    {
+                        "delay_ms": 0,
+                        "fail_next_n": 0,
+                        "drop_after_commit": False,
+                        "bug_mode": "none",
+                    }
+                )
+
+            ctx.cleanup.push(f"backend:fault:{step.id}", _clear_backend_faults)
+            ctx.timeline.emit(
+                "fault",
+                f"Configured backend fixture faults: {applied}",
+                step_id=step.id,
+                details=applied,
+            )
+            return
+
         if step.action == "ui.run":
             assert step.flow is not None
             flows_dir = resolve_asset_path(ctx.spec.driver.flows_dir, ctx.scenario_dir)

@@ -93,7 +93,8 @@ def validate_scenario_assets(spec: ScenarioSpec, scenario_path: Path) -> list[Va
                 )
             )
         if (
-            step.adapter in ("backend", "backend_fixture")
+            step.action == "backend.fault"
+            or step.adapter in ("backend", "backend_fixture")
             or step.source in ("backend", "backend_fixture")
         ) and spec.probes.backend_fixture is None:
             issues.append(

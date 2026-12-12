@@ -69,6 +69,11 @@
           "title": "Reset Endpoint",
           "type": "string"
         },
+        "faults_endpoint": {
+          "default": "/_resiltrace/faults",
+          "title": "Faults Endpoint",
+          "type": "string"
+        },
         "reset_before_run": {
           "default": true,
           "title": "Reset Before Run",
@@ -246,6 +251,7 @@
             "fault.inject",
             "fault.restore",
             "probe.configure",
+            "backend.fault",
             "ui.run",
             "wait_for",
             "assert",
