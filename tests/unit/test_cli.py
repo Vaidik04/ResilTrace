@@ -70,3 +70,10 @@ def test_cli_run_empty_directory_returns_exit_2(tmp_path: Path) -> None:
     res = runner.invoke(app, ["run", str(empty_dir)])
     assert res.exit_code == 2
     assert "No scenario YAML files found" in res.stdout
+
+
+def test_cli_validate_directory_validates_all_scenarios(tmp_path: Path) -> None:
+    runner.invoke(app, ["init", str(tmp_path)])
+    res = runner.invoke(app, ["validate", str(tmp_path / "scenarios")])
+    assert res.exit_code == 0
+    assert "Valid scenario: smoke-offline" in res.stdout

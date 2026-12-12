@@ -18,6 +18,7 @@ ResilTrace scenarios are `version: 1` YAML files validated against [schemas/scen
 | `fault.inject` | `module`, optional `profile`/`params` | Modules: `offline`, `lifecycle`, `power`, `permissions` |
 | `fault.restore` | `module` | Pops matching active faults from `CleanupStack` |
 | `probe.configure` | optional `mode` | Calls `set_debug_mode` on `ResilTraceProbe` (e.g. `drop_outbox_on_error`) |
+| `backend.fault` | optional `params` | Configures backend fixture faults (`drop_after_commit`, `fail_next_n`, `delay_ms`) |
 | `ui.run` | `flow`, optional `params` | Runs Maestro or `adb_ui` flow |
 | `wait_for` | `source`, `condition` | Polls until condition passes or `timeout_seconds` expires |
 | `assert` | `adapter`, `check` | Evaluates once; sets `PASS` or `FAIL` (`INCONCLUSIVE` on probe error) |

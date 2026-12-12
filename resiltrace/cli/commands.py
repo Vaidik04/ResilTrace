@@ -158,24 +158,47 @@ scenario:
     console.print(f"[green]Initialized ResilTrace files in {target_dir.resolve()}[/green]")
 
 
+def _collect_scenario_paths(scenario_path: Path) -> list[Path]:
+    if scenario_path.is_dir():
+        targets = sorted(
+            p for p in scenario_path.rglob("*") if p.is_file() and p.suffix in (".yaml", ".yml")
+        )
+        if not targets:
+            console.print(f"[red]No scenario YAML files found in {scenario_path}[/red]")
+            raise typer.Exit(code=2)
+        return targets
+    return [scenario_path]
+
+
 def validate_cmd(scenario_path: Path) -> None:
-    """Validate scenario YAML schema and referenced local APK/flow paths."""
-    try:
-        spec = load_scenario(scenario_path)
-    except ScenarioLoadError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(code=2) from exc
+    """Validate scenario YAML schema, probe config, and referenced APK/flow paths."""
+    targets = _collect_scenario_paths(scenario_path)
+    had_errors = False
 
-    issues = validate_scenario_assets(spec, scenario_path)
-    if issues:
-        for issue in issues:
-            console.print(f"[red]Asset error [{issue.location}]: {issue.message}[/red]")
+    for path in targets:
+        try:
+            spec = load_scenario(path)
+        except ScenarioLoadError as exc:
+            console.print(f"[red]{exc}[/red]")
+            had_errors = True
+            continue
+
+        issues = validate_scenario_assets(spec, path)
+        if issues:
+            for issue in issues:
+                console.print(
+                    f"[red]{path}: Asset error [{issue.location}]: {issue.message}[/red]"
+                )
+            had_errors = True
+            continue
+
+        console.print(
+            f"[green]Valid scenario:[/green] {spec.scenario.id} "
+            f"({len(spec.scenario.steps)} steps, seed={spec.scenario.seed})"
+        )
+
+    if had_errors:
         raise typer.Exit(code=2)
-
-    console.print(
-        f"[green]Valid scenario:[/green] {spec.scenario.id} "
-        f"({len(spec.scenario.steps)} steps, seed={spec.scenario.seed})"
-    )
 
 
 _VERDICT_SEVERITY: dict[VerdictStatus, int] = {
@@ -195,15 +218,7 @@ def run_cmd(
     junit_path: Path | None = None,
 ) -> None:
     """Execute a scenario YAML file or directory suite against an Android target."""
-    if scenario_path.is_dir():
-        targets = sorted(
-            p for p in scenario_path.rglob("*") if p.is_file() and p.suffix in (".yaml", ".yml")
-        )
-        if not targets:
-            console.print(f"[red]No scenario YAML files found in {scenario_path}[/red]")
-            raise typer.Exit(code=2)
-    else:
-        targets = [scenario_path]
+    targets = _collect_scenario_paths(scenario_path)
 
     loaded = []
     for path in targets:
